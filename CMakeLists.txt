@@ -85,3 +85,8 @@ endif()
 add_executable(query_dsl_test tests/query_dsl_test.cc)
 target_link_libraries(query_dsl_test PRIVATE streamer_core)
 add_test(NAME query_dsl_test COMMAND query_dsl_test)
+
+# The presenters run headless: the same state and actions serve the phone and the desktop interface.
+add_executable(presenters_test tests/presenters_test.cc)
+target_link_libraries(presenters_test PRIVATE streamer_core)
+add_test(NAME presenters_test COMMAND presenters_test)

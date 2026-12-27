@@ -87,6 +87,8 @@ int main() {
     CHECK(terms("daft punk") == "daft punk");
     CHECK(terms("miles or coltrane") == "miles|coltrane");
     CHECK(terms("daft punk not live") == "daft punk");
+    CHECK(terms("(miles or coltrane) duration:>10m hires:true") == "miles|coltrane");   // the filter buttons wrap the text
+    CHECK(terms("(miles or coltrane) blue") == "miles blue|coltrane blue");              // AND distributes over OR
     CHECK(terms("más de 3 min") == "");                            // only a filter: nothing to search for
     CHECK(terms("daft punk más de 3 min") == "daft punk");
     CHECK(terms("Star Wars: A New Hope") == "Star Wars A New Hope");   // 'Wars:' is not a field
