@@ -41,14 +41,30 @@ enable_testing()
 
 # Linux Wayland window glue (not part of src_): the working copy kept in test_VkCanvasLbLaw
 # (recipe: doc_VkCanvasLbLaw/recipes/RECIPE_LINUX_WAYLAND.tex). Must be set before src_Streamer is added.
-set(STREAMER_GLUE_LINUX_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../test_VkCanvasLbLaw/glue/linux" CACHE PATH
-    "Wayland glue used to build the GUI")
 # app_shell's min-text-size generator lives in test_VulkanFontEngine (needs its FreeType submodule).
 set(FONT_ENGINE_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../test_VulkanFontEngine" CACHE PATH
     "test_VulkanFontEngine checkout (tools/min_text_size)")
 
-# The program as a subproject (same target names as the monolith).
-add_subdirectory("${STREAMER_SRC_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/program")
+# The program. Without a graphical interface: the backend and the presenters (src_Streamer, target streamer_core).
+# With one (the desktop interface of this machine, sibling src_linux_Streamer, and a Slang compiler): through that
+# platform repository, which adds src_Streamer itself, and that is where streamer_gui and its tests come from.
+# STREAMER_SRC_DIR is handed down so the SIBLING src_Streamer (the one being edited) is built, not the submodule copy.
+set(STREAMER_LINUX_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src_linux_Streamer" CACHE PATH
+    "Desktop interface repository (src_linux_Streamer)")
+set(_gui_default OFF)
+if(UNIX AND NOT ANDROID AND EXISTS "${STREAMER_LINUX_DIR}/CMakeLists.txt")
+  find_program(_slangc_probe slangc HINTS /opt/shader-slang/bin)
+  if(_slangc_probe OR VCE_SLANGC OR DEFINED ENV{VULKAN_SDK})
+    set(_gui_default ON)
+  endif()
+endif()
+option(STREAMER_GUI "Build the desktop interface (src_linux_Streamer) and its tests" ${_gui_default})
+if(STREAMER_GUI)
+  get_filename_component(STREAMER_LINUX_DIR "${STREAMER_LINUX_DIR}" ABSOLUTE BASE_DIR "${CMAKE_BINARY_DIR}")
+  add_subdirectory("${STREAMER_LINUX_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/linux")
+else()
+  add_subdirectory("${STREAMER_SRC_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/program")
+endif()
 
 # ── Developer CLI `streamer` (cli/main.cpp) ─────────────────────────────────
 # It used to be src/main.cpp. A command-line front end is a developer tool, so it lives here; the essential
