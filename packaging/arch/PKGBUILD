@@ -34,7 +34,7 @@ arch=('x86_64')
 url='https://github.com/minervarr/src_Streamer'
 license=('AGPL3')
 
-# TagLib, SQLite3 (amalgamation), CLI11, tomlplusplus and KawusapiCC are all
+# SQLite3 (amalgamation), CLI11, tomlplusplus and KawusapiCC are all
 # statically linked into the binaries, as is libcurl itself (vendored,
 # CURL_STATICLIB=ON in the root CMakeLists.txt) — but curl's TLS backend
 # links the system's OpenSSL dynamically, so that one is a real runtime dep.
@@ -110,7 +110,7 @@ pkgver() {
 prepare() {
     cd "${srcdir}/src_Streamer"
 
-    # Submodules of the app (curl, taglib, src_KobuzapiLib, src_VkCanvasLbLaw with src_VulkanFontEngine, fonts); the glue
+    # Submodules of the app (curl, src_KobuzapiLib, src_VkCanvasLbLaw with src_VulkanFontEngine, fonts); the glue
     # and generator repos are cloned beside the app (sources above, named like the sibling folders). This touches the
     # network, a deliberate deviation from Arch policy — the same one
     # Matrix_Player's PKGBUILD documents and accepts for the same reason.
@@ -207,7 +207,6 @@ _package_variant() {
     install -Dm644 src_Streamer/LICENSE "${_lic}/LICENSE"
     for f in \
         "third_party/curl/COPYING:curl" \
-        "third_party/taglib/COPYING.LGPL:taglib" \
         "third_party/src_VkCanvasLbLaw/LICENSE:Vk_Canvas_Lb_LAW"
     do
         _src="src_Streamer/${f%%:*}"; _name="${f##*:}"

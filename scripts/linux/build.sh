@@ -40,7 +40,7 @@
 #     2) Debug
 #
 # Release: -O3, LTO across every translation unit including the vendored curl
-#   and TagLib, dead-section stripping, NDEBUG. See the optimization block at
+#   (the tag writer is plain C++ now), dead-section stripping, NDEBUG. See the optimization block at
 #   the top of the root CMakeLists.txt. Slow to link, fast to run.
 # Debug: -O0 -g, LTO off, assertions live — for actually stepping through it.
 # All (--share): builds the universal binary plus the v3/v4 x86-64 psABI
