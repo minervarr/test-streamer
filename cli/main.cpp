@@ -10,6 +10,7 @@
 #include "service_factory.hh"
 #include "url.hh"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -19,6 +20,11 @@
 #include <memory>
 #include <sstream>
 #include <string>
+
+#ifndef _WIN32
+#include <termios.h>
+#include <unistd.h>
+#endif
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -32,6 +38,29 @@
 namespace fs = std::filesystem;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+// The password never has to travel in argv, where `ps` and the shell history can see it. Order: the
+// STREAMER_PASSWORD environment variable, then a prompt that does not echo (when stdin is a terminal), then
+// one line from stdin (so `printf '%s' "$PW" | streamer login --email ...` works). Empty = nothing found.
+static std::string read_password() {
+    if (const char *env = std::getenv("STREAMER_PASSWORD"); env && *env) return env;
+    std::string pw;
+#ifndef _WIN32
+    if (isatty(STDIN_FILENO)) {
+        std::fprintf(stderr, "Password: ");
+        termios old{};
+        const bool haveTerm = tcgetattr(STDIN_FILENO, &old) == 0;
+        if (haveTerm) { termios t = old; t.c_lflag &= ~(tcflag_t)ECHO; tcsetattr(STDIN_FILENO, TCSANOW, &t); }
+        std::getline(std::cin, pw);
+        if (haveTerm) tcsetattr(STDIN_FILENO, TCSANOW, &old);
+        std::fprintf(stderr, "\n");
+        return pw;
+    }
+#endif
+    std::getline(std::cin, pw);
+    while (!pw.empty() && (pw.back() == '\r' || pw.back() == '\n')) pw.pop_back();
+    return pw;
+}
 
 static kb::QobuzApiService build_api(const config::Account &acct) {
     auto res = qobuz::make_service(acct, /*authenticate=*/false);
@@ -200,7 +229,7 @@ int main(int argc, char **argv) {
     {
         auto *sub = app.add_subcommand("login", i18n::t("cmd_login"));
         sub->add_option("--email",    login_email,    "Account e-mail");
-        sub->add_option("--password", login_password, "Account password");
+        sub->add_option("--password", login_password, "Account password (visible in ps; prefer the prompt)");
         sub->add_option("--token",    login_token,    "Existing auth token (skip login)");
         sub->add_option("--user-id",  login_user_id,  "User ID (required with --token)");
         sub->add_option("--country",  login_country,  "Country code for multi-account");
@@ -230,22 +259,23 @@ int main(int argc, char **argv) {
                 acct.auth_token = login_token;
                 acct.country    = res.value();
             } else {
-                if (login_email.empty() || login_password.empty()) {
+                if (login_email.empty()) {
                     std::fprintf(stderr,
-                        "Error: provide --email/--password or --token/--user-id\n");
+                        "Error: provide --email (the password is asked for, or read from STREAMER_PASSWORD / stdin) "
+                        "or --token/--user-id\n");
                     std::exit(1);
                 }
-                auto res = svc.login(login_email, login_password);
+                if (!login_password.empty())
+                    std::fprintf(stderr, "warning: --password is visible in 'ps' and in your shell history; "
+                                         "prefer the prompt, STREAMER_PASSWORD or stdin.\n");
+                else
+                    login_password = read_password();
+                auto res = qobuz::login_with_password(acct, login_email, login_password);
+                std::fill(login_password.begin(), login_password.end(), '\0');
                 if (!res.ok()) {
                     std::fprintf(stderr, "Login error: %s\n", res.error().message.c_str());
                     std::exit(1);
                 }
-                acct.auth_token = res.value().first;
-                acct.user_id    = std::to_string(res.value().second);
-                acct.email      = login_email;
-
-                auto vc = svc.login_with_token(acct.user_id, acct.auth_token);
-                if (vc.ok()) acct.country = vc.value();
             }
 
             config::save(cur);
