@@ -106,3 +106,10 @@ add_test(NAME query_dsl_test COMMAND query_dsl_test)
 add_executable(presenters_test tests/presenters_test.cc)
 target_link_libraries(presenters_test PRIVATE streamer_core)
 add_test(NAME presenters_test COMMAND presenters_test)
+
+# The parity rule: both interfaces must use every presenter action (ui_actions.hh), or ESSENCE.tex declares why not.
+add_executable(parity_test tests/parity_test.cc)
+target_link_libraries(parity_test PRIVATE streamer_core)
+get_filename_component(_ws "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+add_test(NAME parity_test COMMAND parity_test "${STREAMER_SRC_DIR}"
+         "${_ws}/src_linux_Streamer/gui/src" "${_ws}/src_android_Streamer/gui/src")

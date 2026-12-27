@@ -151,6 +151,10 @@ int main(int argc, char** argv) {
             opts.captureScreens.push_back(v);
         } else if (std::strcmp(argv[i], "--query") == 0) {
             opts.captureQuery = next("--query");
+        } else if (std::strcmp(argv[i], "--demo-rows") == 0) {
+            opts.captureDemoRows = std::atoi(next("--demo-rows"));
+        } else if (std::strcmp(argv[i], "--select") == 0) {
+            opts.captureSelect = std::atoi(next("--select"));
         } else if (std::strcmp(argv[i], "--filters") == 0) {
             opts.captureFilters = next("--filters");
         } else if (std::strcmp(argv[i], "--library-root") == 0) {
