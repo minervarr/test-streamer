@@ -21,6 +21,7 @@ add_executable(streamer_gui_capture
     ${_gui_src}/fonts.cc
     ${_gui_src}/library_view.cc
     ${_gui_src}/downloads_view.cc
+    ${_gui_src}/signin_view.cc
     ${_gui_src}/views.cc
 )
 foreach(_cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
@@ -54,6 +55,7 @@ if(EXISTS "${_phone_src}/gui_main.cc")
         ${_phone_src}/fonts.cc
         ${_phone_src}/library_view.cc
         ${_phone_src}/downloads_view.cc
+        ${_phone_src}/signin_view.cc
         ${_phone_src}/views.cc
     )
     foreach(_cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)

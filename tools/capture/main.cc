@@ -144,7 +144,7 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--screen") == 0) {
             const char* v = next("--screen");
             if (std::strcmp(v, "search") && std::strcmp(v, "library") &&
-                std::strcmp(v, "settings") && std::strcmp(v, "downloads")) {
+                std::strcmp(v, "settings") && std::strcmp(v, "downloads") && std::strcmp(v, "signin")) {
                 std::fprintf(stderr, "[x] --screen wants search, library, downloads or settings\n");
                 return 2;
             }
