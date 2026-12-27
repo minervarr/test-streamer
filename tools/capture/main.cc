@@ -151,6 +151,8 @@ int main(int argc, char** argv) {
             opts.captureScreens.push_back(v);
         } else if (std::strcmp(argv[i], "--query") == 0) {
             opts.captureQuery = next("--query");
+        } else if (std::strcmp(argv[i], "--filters") == 0) {
+            opts.captureFilters = next("--filters");
         } else if (std::strcmp(argv[i], "--library-root") == 0) {
             opts.captureLibraryRoot = next("--library-root");
         } else if (std::strcmp(argv[i], "--library-select") == 0) {
