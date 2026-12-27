@@ -40,3 +40,33 @@ target_include_directories(streamer_gui_capture PRIVATE
 target_link_libraries(streamer_gui_capture PRIVATE
     vk_canvas_engine vk_canvas_text vk_canvas_ui vk_canvas_wayland streamer_core app_shell
 )
+
+
+# The same tool built from the PHONE interface's sources (src_android_Streamer/gui/src), so the phone layout can be
+# photographed headless on this machine at a phone's resolution: `streamer_gui_capture_phone --frame 720x1640 ...`.
+# Only the drawing code is compiled; android_main.cc and the Android host stay out.
+set(_phone_src "${STREAMER_ANDROID_DIR}/gui/src")
+if(EXISTS "${_phone_src}/gui_main.cc")
+    add_executable(streamer_gui_capture_phone
+        main.cc
+        ${_phone_src}/gui_main.cc
+        ${_phone_src}/streamer_app.cc
+        ${_phone_src}/fonts.cc
+        ${_phone_src}/library_view.cc
+        ${_phone_src}/downloads_view.cc
+        ${_phone_src}/views.cc
+    )
+    foreach(_cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+        set_target_properties(streamer_gui_capture_phone PROPERTIES RUNTIME_OUTPUT_DIRECTORY${_cfg} "${_gui_bin}")
+    endforeach()
+    set_target_properties(streamer_gui_capture_phone PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    add_dependencies(streamer_gui_capture_phone gui_shared_shaders gui_compute_shaders gui_shaders generate_ui_min_text_size)
+    target_include_directories(streamer_gui_capture_phone PRIVATE
+        ${_phone_src}
+        ${STREAMER_CAPTURE_HEADER_DIR}
+        ${VK_CANVAS_DIR}/app_shell
+    )
+    target_link_libraries(streamer_gui_capture_phone PRIVATE
+        vk_canvas_engine vk_canvas_text vk_canvas_ui vk_canvas_wayland streamer_core app_shell
+    )
+endif()

@@ -89,7 +89,10 @@ endif()
 # ── streamer_gui_capture: headless, native-resolution UI screenshot tool (tools/capture) ──
 # Debug-only, Linux-only. Needs the GUI to be configured (it reuses its shader and font targets).
 if(TARGET streamer_gui AND CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT WIN32 AND NOT ANDROID)
-    add_subdirectory(tools/capture)
+    if(NOT STREAMER_ANDROID_DIR)
+    set(STREAMER_ANDROID_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src_android_Streamer")
+  endif()
+  add_subdirectory(tools/capture)
 endif()
 
 # Same name and command as the monolith's gui/CMakeLists.txt (desktop only, when the GUI is built).
