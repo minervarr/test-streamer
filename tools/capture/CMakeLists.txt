@@ -8,9 +8,9 @@
 # (VK_CANVAS_DIR) and the global targets of the GUI (shaders, vk_canvas_*, app_shell, generate_ui_min_text_size)
 # already exist. The executable lands next to streamer_gui (<build>/linux/gui) because FileAssetReader reads
 # <exe dir>/assets/, which streamer_gui's build already filled (shaders, fonts).
-# capture.hh/capture.cc of the canvas live in test_VkCanvasLbLaw/capture (they are a test tool, not essential).
-set(STREAMER_CAPTURE_HEADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../test_VkCanvasLbLaw/capture" CACHE PATH
-    "test_VkCanvasLbLaw/capture")
+# capture.hh/capture.cc of the canvas live in test_VulkanCanvas/capture (they are a test tool, not essential).
+set(STREAMER_CAPTURE_HEADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../test_VulkanCanvas/capture" CACHE PATH
+    "test_VulkanCanvas/capture")
 set(_gui_src "${STREAMER_LINUX_DIR}/gui/src")
 set(_gui_bin "${CMAKE_BINARY_DIR}/linux/gui")
 
