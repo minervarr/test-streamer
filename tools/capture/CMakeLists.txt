@@ -21,7 +21,6 @@ add_executable(streamer_gui_capture
     ${_gui_src}/fonts.cc
     ${_gui_src}/library_controller.cc
     ${_gui_src}/library_view.cc
-    ${_gui_src}/query_dsl.cc
     ${_gui_src}/search_controller.cc
     ${_gui_src}/settings_controller.cc
     ${_gui_src}/views.cc

@@ -80,3 +80,8 @@ endif()
 if(TARGET streamer_gui AND NOT ANDROID)
   add_test(NAME streamer_gui_selftest COMMAND streamer_gui --selftest)
 endif()
+
+# The search box language and the durations it understands: pure logic, always built.
+add_executable(query_dsl_test tests/query_dsl_test.cc)
+target_link_libraries(query_dsl_test PRIVATE streamer_core)
+add_test(NAME query_dsl_test COMMAND query_dsl_test)
