@@ -144,8 +144,8 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--screen") == 0) {
             const char* v = next("--screen");
             if (std::strcmp(v, "search") && std::strcmp(v, "library") &&
-                std::strcmp(v, "settings")) {
-                std::fprintf(stderr, "[x] --screen wants search, library or settings\n");
+                std::strcmp(v, "settings") && std::strcmp(v, "downloads")) {
+                std::fprintf(stderr, "[x] --screen wants search, library, downloads or settings\n");
                 return 2;
             }
             opts.captureScreens.push_back(v);
@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     }
     // Every screen, in the order a person reads them.
     if (opts.captureScreens.empty())
-        opts.captureScreens = {"search", "library", "settings"};
+        opts.captureScreens = {"search", "library", "downloads", "settings"};
 
     if (!headless_surface_supported()) {
         std::fprintf(stderr, "[x] VK_EXT_headless_surface not supported by this ICD "
