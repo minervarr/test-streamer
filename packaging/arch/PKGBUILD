@@ -53,22 +53,19 @@ makedepends=('git' 'cmake' 'ninja' 'vulkan-headers'
 options=('!lto')
 
 # Local build (before a push): point these at clones, e.g.
-#   STREAMER_SRC=~/code/minervarr/src_Streamer TEST_SRC=~/code/minervarr/test_Streamer CANVAS_TEST_SRC=~/code/minervarr/test_VulkanCanvas ENGINE_TEST_SRC=~/code/minervarr/test_VulkanFontEngine makepkg -f
+#   STREAMER_SRC=~/code/minervarr/src_Streamer TEST_SRC=~/code/minervarr/test_Streamer CANVAS_TEST_SRC=~/code/minervarr/test_VulkanCanvas makepkg -f
 _streamer_repo="${STREAMER_SRC:+git+file://${STREAMER_SRC}}"; : "${_streamer_repo:=git+https://github.com/minervarr/src_Streamer.git}"
 # The developer CLI (`streamer`) and the top-level build live in test_Streamer, built beside src_Streamer.
 _test_repo="${TEST_SRC:+git+file://${TEST_SRC}}";             : "${_test_repo:=git+https://github.com/minervarr/test_Streamer.git}"
 # src_VulkanCanvas and src_VulkanFontEngine are submodules of src_Streamer. The Wayland glue (test_VulkanCanvas/glue/linux)
-# and the text-size generator (test_VulkanFontEngine/tools/min_text_size, needs its FreeType submodule) are developer-side siblings.
+# is a developer-side sibling.
 _canvas_repo="${CANVAS_TEST_SRC:+git+file://${CANVAS_TEST_SRC}}"; : "${_canvas_repo:=git+https://github.com/minervarr/test_VulkanCanvas.git}"
-_engine_repo="${ENGINE_TEST_SRC:+git+file://${ENGINE_TEST_SRC}}"; : "${_engine_repo:=git+https://github.com/minervarr/test_VulkanFontEngine.git}"
 source=("src_Streamer::${_streamer_repo}#branch=${STREAMER_BRANCH:-main}"
         "test_Streamer::${_test_repo}#branch=main"
         "test_VulkanCanvas::${_canvas_repo}#branch=main"
-        "test_VulkanFontEngine::${_engine_repo}#branch=main"
         'streamer.desktop'
         'streamer.svg')
 sha256sums=('SKIP'
-            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -115,7 +112,6 @@ prepare() {
     # network, a deliberate deviation from Arch policy — the same one
     # Matrix_Player's PKGBUILD documents and accepts for the same reason.
     git submodule update --init --recursive
-    ( cd "${srcdir}/test_VulkanFontEngine" && git submodule update --init --recursive )   # FreeType
 }
 
 build() {
