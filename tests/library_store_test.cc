@@ -10,6 +10,7 @@
 #include <arc/json.hh>
 #include <core/models.hh>
 #include <config.hh>
+#include <download.hh>
 #include <library.hh>
 #include <library_controller.hh>
 #include <library_store.hh>
@@ -54,6 +55,20 @@ int main() {
         track.media_number = 2;
         CHECK(library_store::track_stem(album, track) == "track9");
     }
+
+    // Artwork URL upgrade: only the trailing _<digits> size suffix becomes _org.
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/covers/ab/cd/abc600def_600.jpg") ==
+          "https://static.qobuz.com/images/covers/ab/cd/abc600def_org.jpg");
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/covers/x/y/id_300.jpg?w=1") ==
+          "https://static.qobuz.com/images/covers/x/y/id_org.jpg?w=1");
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/covers/x/y/id_org.jpg") ==
+          "https://static.qobuz.com/images/covers/x/y/id_org.jpg");
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/600/cover.jpg") ==
+          "https://static.qobuz.com/images/600/cover.jpg");
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/x/y/id_600") ==
+          "https://static.qobuz.com/images/x/y/id_org");
+    CHECK(dl::upgrade_cover_url("https://static.qobuz.com/images/x/y/id_abc600.jpg") ==
+          "https://static.qobuz.com/images/x/y/id_abc600.jpg");
 
     const std::string raw_html = "<p>Hello <em>world</em></p>";
     CHECK(library_store::html_for_description(raw_html) == raw_html);
