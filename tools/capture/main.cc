@@ -153,6 +153,8 @@ int main(int argc, char** argv) {
             opts.captureQuery = next("--query");
         } else if (std::strcmp(argv[i], "--demo-rows") == 0) {
             opts.captureDemoRows = std::atoi(next("--demo-rows"));
+        } else if (std::strcmp(argv[i], "--demo-running") == 0) {
+            opts.captureDemoRunning = true;
         } else if (std::strcmp(argv[i], "--select") == 0) {
             opts.captureSelect = std::atoi(next("--select"));
         } else if (std::strcmp(argv[i], "--filters") == 0) {

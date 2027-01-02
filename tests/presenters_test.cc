@@ -145,12 +145,48 @@ static void queue() {
     CHECK(!s.active && s.jobs.size() == 3 && ran == 3);
     CHECK(s.done == 2 && s.failed == 1 && s.waiting == 0 && s.running == 0);
     CHECK(s.jobs[1].status == JobStatus::Failed && !s.jobs[1].error.empty());
-    CHECK(s.fraction() == 1.0 && wakes > 0);
+    CHECK(s.fraction() > 0.66 && s.fraction() < 0.67 && wakes > 0);   // failed job is not counted as completed
     q.retry("bad");
     q.wait_idle();
     CHECK(ran == 4 && q.snapshot().failed == 1);
     q.clear_finished();
     CHECK(q.snapshot().jobs.empty() && q.snapshot().note.empty());
+
+    // Track-weighted aggregate: an album of 5 tracks weighs more than a
+    // single, the running job contributes its partial progress, and a failed
+    // job is not a completed unit. Also checks the per-track progress fields.
+    {
+        DownloadQueue q4;
+        std::atomic<bool> release{false};
+        q4.set_runner([&](const QueueItem& it, const std::function<void(const dl::Progress&)>& progress) {
+            dl::Progress p;
+            p.label = it.title;
+            if (it.id == "album") {
+                p.done_tracks = 2; p.total_tracks = 5;
+                p.current_track = 3; p.current_track_title = "Track Three";
+                p.bytes = 50; p.total_bytes = 100;
+                progress(p);
+                while (!release) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+                return false;
+            }
+            return true;
+        });
+        q4.enqueue(ctx, {{"album", "Album", "album", 1000, "Artist", 5},
+                         {"single", "Single", "track", 200, "Artist", 1}});
+        for (int i = 0; i < 100 && q4.snapshot().running == 0; ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        QueueSnapshot mid = q4.snapshot();
+        CHECK(mid.running == 1 && mid.waiting == 1 && mid.running_fraction() == 0.5);
+        CHECK(mid.progress.current_track == 3 && mid.progress.current_track_title == "Track Three");
+        CHECK(mid.tracks_total == 6 && mid.tracks_done == 2);
+        CHECK(mid.fraction() > 0.41 && mid.fraction() < 0.42);   // album half of 5/6
+        release = true;
+        q4.wait_idle();
+        QueueSnapshot end = q4.snapshot();
+        CHECK(end.failed == 1 && end.done == 1);
+        CHECK(end.tracks_total == 6 && end.tracks_done == 2 + 1);   // failed album kept its 2 tracks, single done
+        CHECK(end.fraction() > 0.49 && end.fraction() < 0.51);       // 3 of 6 tracks
+    }
 
     // A second batch while the first one runs is queued behind it.
     DownloadQueue q2;
