@@ -1,13 +1,15 @@
-// Offline tests for the new library layout: component sanitizing, versioned
-// asset preservation, manifests, new-layout scan/delete and lyrics helpers
-// that do not need the network.
+// Offline tests for the ID-addressed library layout (schema v2), versioned
+// assets, manifests, new-layout scan/delete, lyrics helpers and the XDG
+// default music directory.
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
 
 #include <arc/json.hh>
 #include <core/models.hh>
+#include <config.hh>
 #include <library.hh>
 #include <library_store.hh>
 
@@ -25,11 +27,32 @@ int main() {
     fs::remove_all(root);
     fs::create_directories(root);
 
+    // Legacy helper kept for non-ID components (country codes and manual tests).
     CHECK(library_store::sanitize_component("AC/DC: Live*?", "x") == "AC_DC_ Live__");
-    CHECK(library_store::sanitize_component("...hidden", "x") == "_..hidden" ||
-          library_store::sanitize_component("...hidden", "x").find_first_not_of('.') != std::string::npos);
     CHECK(library_store::sanitize_component("CON", "x").front() == '_');
     CHECK(library_store::sanitize_component("", "fallback") == "fallback");
+
+    // ID tokens: camelCase namespace + Qobuz id, letters and digits only.
+    CHECK(library_store::id_component("artist", "12345") == "artist12345");
+    CHECK(library_store::id_component("release", "0a1B2c3D") == "release0a1B2c3D");
+    CHECK(library_store::id_component("track", "9140031") == "track9140031");
+    CHECK(library_store::id_component("release", "a/b c") == "releasea-2fb-20c");
+    CHECK(library_store::artist_directory(7) == "artist7");
+    CHECK(library_store::release_directory("ALB1") == "releaseALB1");
+    CHECK(library_store::track_stem(101) == "track101");
+    CHECK(library_store::artist_directory(0, "No Id").rfind("artistUnknown", 0) == 0);
+    CHECK(library_store::release_directory("", "No Id").rfind("releaseUnknown", 0) == 0);
+    // The old overload now also returns the track-id stem.
+    {
+        kb::Album album;
+        kb::Track track;
+        track.id = 9;
+        track.title = "Song/One";
+        track.version = "Live";
+        track.track_number = 3;
+        track.media_number = 2;
+        CHECK(library_store::track_stem(album, track) == "track9");
+    }
 
     const std::string raw_html = "<p>Hello <em>world</em></p>";
     CHECK(library_store::html_for_description(raw_html) == raw_html);
@@ -38,7 +61,7 @@ int main() {
     CHECK(as_html.find("<pre") != std::string::npos);
     CHECK(as_html.find("&lt;") != std::string::npos && as_html.find("&amp;") != std::string::npos);
 
-    const fs::path artist_dir = root / "GB" / "Artist";
+    const fs::path artist_dir = root / "GB" / "artist7";
     auto a1 = library_store::store_versioned_asset(artist_dir, "artist-photo", ".jpg", "AAAA");
     auto a1b = library_store::store_versioned_asset(artist_dir, "artist-photo", ".jpg", "AAAA");
     CHECK(a1.version == 1 && a1.file == "v001_artist-photo.jpg" && a1b.file == a1.file);
@@ -48,41 +71,36 @@ int main() {
     CHECK(read_all(artist_dir / "v002_artist-photo.jpg") == "BBBB");
     CHECK(library_store::scan_versioned_assets(artist_dir, "artist-photo").size() == 2);
 
-    kb::Album album;
-    album.title = "Test";
-    album.media_count = 2;
-    kb::Track track;
-    track.id = 9;
-    track.title = "Song/One";
-    track.version = "Live";
-    track.track_number = 3;
-    track.media_number = 2;
-    CHECK(library_store::track_stem(album, track) == "02-03 - Song_One (Live)");
-
-    // Folder collision ownership: same title but different album ids must not
-    // overwrite the first release.
-    const fs::path release_a1 = library_store::choose_release_dir(artist_dir, "Same", std::nullopt, "A1");
-    fs::create_directories(release_a1);
-    arc::json::Value m = arc::json::Value::object();
-    m["album_id"] = std::string("A1");
-    CHECK(library_store::write_json_file(release_a1 / "release.json", m));
-    CHECK(library_store::choose_release_dir(artist_dir, "Same", std::nullopt, "A1") == release_a1);
+    // Collision-free IDs: different Qobuz ids get different deterministic folders.
+    CHECK(library_store::choose_release_dir(artist_dir, "Same", std::nullopt, "A1") ==
+          artist_dir / "releaseA1");
     CHECK(library_store::choose_release_dir(artist_dir, "Same", std::nullopt, "A2") ==
-          artist_dir / "Same [A2]");
+          artist_dir / "releaseA2");
 
     library_store::update_library_manifest(root, "GB", "a@b.c", "42");
     arc::json::Value lm;
     CHECK(library_store::load_json_file(root / "streamer-library.json", lm));
-    CHECK(lm.value("schema", "") == "streamer.library.v1");
+    CHECK(lm.value("schema", "") == "streamer.library.v2");
     CHECK(lm.find("security") && lm.find("layout") && lm.find("countries"));
+    if (const auto *layout = lm.find("layout"); layout && layout->is_object()) {
+        CHECK(layout->value("artist_directories", "").find("artist<artist_id>") != std::string::npos);
+        CHECK(layout->value("release_files", "").find("track<track_id>") != std::string::npos);
+        CHECK(layout->value("database", "").find("user_version=3") != std::string::npos);
+    } else {
+        CHECK(false);
+    }
 
-    // New-layout scan and delete against a manifest + dummy track file.
+    // New-layout scan and delete against a manifest + ID-named track file.
     const fs::path lib = root / "lib";
-    const fs::path rel = lib / "GB" / "Tester" / "Release";
+    const fs::path rel = lib / "GB" / "artist7" / "releaseALB1";
     fs::create_directories(rel);
     {
-        std::ofstream f(rel / "01 - Track.m4a", std::ios::binary);
+        std::ofstream f(rel / "track101.m4a", std::ios::binary);
         f << "audio";
+    }
+    {
+        std::ofstream f(rel / "track101.lrc", std::ios::binary);
+        f << "[00:00.00]hi\n";
     }
     {
         std::ofstream f(rel / "v001_release-artwork.jpg", std::ios::binary);
@@ -92,12 +110,12 @@ int main() {
     rm["schema"] = std::string("streamer.release.v1");
     rm["album_id"] = std::string("ALB1");
     rm["country"] = std::string("GB");
+    rm["title"] = std::string("Release");
+    rm["artist"] = std::string("Tester");
     arc::json::Value aq = arc::json::Value::object();
     aq["id"] = std::string("ALB1");
     aq["title"] = std::string("Release");
     aq["tracks_count"] = 1;
-    aq["track_ids"] = arc::json::Value::array();
-    aq["track_ids"].push_back(101);
     rm["qobuz"] = aq;
     arc::json::Value tq = arc::json::Value::object();
     tq["id"] = 101;
@@ -105,10 +123,13 @@ int main() {
     tq["track_number"] = 1;
     arc::json::Value t = arc::json::Value::object();
     t["id"] = 101;
-    t["file"] = std::string("01 - Track.m4a");
+    t["file"] = std::string("track101.m4a");
     t["format_id"] = 6;
     t["quality"] = std::string("flac");
     t["qobuz"] = tq;
+    arc::json::Value ly = arc::json::Value::object();
+    ly["lrc"] = std::string("track101.lrc");
+    t["lyrics"] = ly;
     rm["tracks"] = arc::json::Value::array();
     rm["tracks"].push_back(t);
     arc::json::Value assets = arc::json::Value::object();
@@ -127,29 +148,55 @@ int main() {
     arc::json::Value rel_entry = arc::json::Value::object();
     rel_entry["album_id"] = std::string("ALB1");
     rel_entry["title"] = std::string("Release");
+    rel_entry["directory"] = std::string("releaseALB1");
     rels.push_back(rel_entry);
     artist_m["releases"] = rels;
-    CHECK(library_store::write_json_file(lib / "GB" / "Tester" / "artist.json", artist_m));
+    CHECK(library_store::write_json_file(lib / "GB" / "artist7" / "artist.json", artist_m));
 
     auto sr = library::scan(lib.u8string(), nullptr, false);
     CHECK(sr.adopted >= 1);
     auto listed = library::list_albums(lib.u8string(), 50);
     CHECK(listed.size() == 1 && listed[0].id == "ALB1");
-    CHECK(listed.size() == 1 && listed[0].dir_path == "GB/Tester/Release");
+    CHECK(listed.size() == 1 && listed[0].dir_path == "GB/artist7/releaseALB1");
+    CHECK(listed.size() == 1 && listed[0].country == "GB");
     CHECK(listed.size() == 1 && !listed[0].cover_path.empty());
     auto res = library::resolve(lib.u8string(), "101");
-    CHECK(res && res->tracks.size() == 1 && res->tracks[0].rel_path.find("01 - Track.m4a") != std::string::npos);
+    CHECK(res && res->tracks.size() == 1 &&
+          res->tracks[0].rel_path.find("track101.m4a") != std::string::npos);
 
     auto del = library::delete_album(lib.u8string(), "ALB1");
     CHECK(del.rows_removed && del.failed.empty());
-    CHECK(!fs::exists(rel / "01 - Track.m4a"));
+    CHECK(!fs::exists(rel / "track101.m4a"));
     CHECK(!fs::exists(rel / "v001_release-artwork.jpg"));
+    CHECK(!fs::exists(rel));
     {
         arc::json::Value am;
-        CHECK(library_store::load_json_file(lib / "GB" / "Tester" / "artist.json", am));
+        CHECK(library_store::load_json_file(lib / "GB" / "artist7" / "artist.json", am));
         const auto *remaining = am.find("releases");
         CHECK(remaining && remaining->is_array() && remaining->empty());
     }
+
+#ifndef _WIN32
+    // Default music directory follows XDG user dirs, then falls back to
+    // <HOME>/Music even when that folder does not exist yet.
+    {
+        const fs::path fake_home = root / "fakehome";
+        const fs::path fake_cfg = fake_home / ".config";
+        fs::create_directories(fake_cfg);
+        setenv("HOME", fake_home.c_str(), 1);
+        setenv("XDG_CONFIG_HOME", fake_cfg.c_str(), 1);
+        unsetenv("XDG_MUSIC_DIR");
+        {
+            std::ofstream f(fake_cfg / "user-dirs.dirs");
+            f << "XDG_MUSIC_DIR=\"$HOME/MyMusic\"\n";
+        }
+        config::Config cfg = config::load();
+        CHECK(cfg.settings.download_dir == fake_home / "MyMusic");
+        fs::remove(fake_cfg / "user-dirs.dirs");
+        cfg = config::load();
+        CHECK(cfg.settings.download_dir == fake_home / "Music");
+    }
+#endif
 
     fs::remove_all(root);
     std::printf("library_store_test: %d checks, %d failed\n", g_checks, g_fail);

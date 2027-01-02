@@ -64,6 +64,7 @@ if(EXISTS "${_phone_src}/gui_main.cc")
         set_target_properties(streamer_gui_capture_phone PROPERTIES RUNTIME_OUTPUT_DIRECTORY${_cfg} "${_gui_bin}")
     endforeach()
     set_target_properties(streamer_gui_capture_phone PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+    target_compile_definitions(streamer_gui_capture_phone PRIVATE STREAMER_CAPTURE_PHONE=1)
     add_dependencies(streamer_gui_capture_phone gui_shared_shaders gui_compute_shaders gui_shaders generate_ui_min_text_size)
     target_include_directories(streamer_gui_capture_phone PRIVATE
         ${_phone_src}

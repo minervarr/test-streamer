@@ -9,13 +9,17 @@
 #include <thread>
 
 #include "account_pool.hh"
+#include "app_actions.hh"
 #include "config.hh"
 #include "download_queue.hh"
 #include "i18n.hh"
+#include "library.hh"
+#include "library_controller.hh"
 #include "query_dsl.hh"
 #include "recent_searches.hh"
 #include "search_controller.hh"
 #include "selection_summary.hh"
+#include "settings_controller.hh"
 #include "ui_actions.hh"
 #include "ui_text.hh"
 
@@ -175,6 +179,51 @@ static void actions() {
     CHECK(ui::kImpossibleCount == 0);
 }
 
+static void library_host_actions() {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "streamer_presenters_library";
+    fs::remove_all(root);
+    const fs::path rel = root / "US" / "artist7" / "releaseALB1";
+    fs::create_directories(rel);
+    for (const char* name : {"track101.flac", "track202.flac", "release.json"}) {
+        std::ofstream f(rel / name, std::ios::binary);
+        f << "x";
+    }
+    kb::Album album;
+    album.id = "ALB1";
+    album.title = "Album";
+    album.tracks_count = 2;
+    auto t1 = std::make_shared<kb::Track>(); t1->id = 101; t1->title = "One";
+    auto t2 = std::make_shared<kb::Track>(); t2->id = 202; t2->title = "Two";
+    album.tracks = kb::ItemSearchResult<std::shared_ptr<kb::Track>>{};
+    album.tracks->items = {t1, t2};
+    library::record_release(root.string(), album,
+                            {{101, (rel / "track101.flac").string(), "flac", 6},
+                             {202, (rel / "track202.flac").string(), "flac", 6}},
+                            {{"release_manifest", (rel / "release.json").string()}},
+                            "US", "US/artist7/releaseALB1");
+
+    config::Config cfg;
+    account::Pool pool(cfg);
+    search::SearchController search(pool);
+    libmgr::LibraryController lib(root.string());
+    lib.reload();
+    settings::SettingsController settings;
+    presenter::DownloadQueue queue;
+    std::string opened, played, copied;
+    presenter::HostEffects fx;
+    fx.open_folder = [&](const std::string& p) { opened = p; };
+    fx.play_file = [&](const std::string& p) { played = p; };
+    fx.copy_text = [&](const std::string& t) { copied = t; };
+    presenter::AppActions app(pool, search, lib, settings, queue, fx);
+    CHECK(lib.albums().size() == 1 && !lib.albums()[0].dir_path.empty());
+
+    CHECK(app.act(ui::Action::LibraryOpenFolder, 0) && fs::path(opened) == rel);
+    CHECK(app.act(ui::Action::LibraryCopyPath, 0) && fs::path(copied) == rel);
+    CHECK(app.act(ui::Action::LibraryPlay, 0) && fs::path(played) == rel / "track101.flac");
+    fs::remove_all(root);
+}
+
 int main() {
     i18n::init("en");
     filters_and_search();
@@ -183,6 +232,7 @@ int main() {
     texts();
     queue();
     actions();
+    library_host_actions();
     std::printf("presenters_test: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

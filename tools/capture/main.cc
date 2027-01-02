@@ -163,6 +163,16 @@ int main(int argc, char** argv) {
             opts.captureLibrarySelect = true;
         } else if (std::strcmp(argv[i], "--library-confirm") == 0) {
             opts.captureLibraryConfirm = true;
+#ifndef STREAMER_CAPTURE_PHONE
+        } else if (std::strcmp(argv[i], "--no-sidebar") == 0) {
+            opts.captureHideSidebar = true;
+        } else if (std::strcmp(argv[i], "--selection-panel") == 0) {
+            opts.captureSelectionPanel = true;
+        } else if (std::strcmp(argv[i], "--library-menu") == 0) {
+            opts.captureLibraryMenu = std::atoi(next("--library-menu"));
+        } else if (std::strcmp(argv[i], "--table-scroll-x") == 0) {
+            opts.captureTableScrollX = (float)std::atof(next("--table-scroll-x"));
+#endif
         } else if (std::strcmp(argv[i], "--settings-scroll") == 0) {
             opts.settingsScroll = (float)std::atof(next("--settings-scroll"));
         } else {
