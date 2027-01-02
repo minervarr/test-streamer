@@ -34,8 +34,7 @@
 #include <string>
 #include <vector>
 
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
+#include "png_write.hh"
 
 namespace {
 
@@ -200,7 +199,7 @@ int main(int argc, char** argv) {
     opts.onCaptured = [&](const std::string& screen, const std::vector<uint8_t>& rgba,
                           uint32_t w, uint32_t h) {
         const std::string path = (std::filesystem::path(outDir) / (screen + ".png")).string();
-        if (!stbi_write_png(path.c_str(), (int)w, (int)h, 4, rgba.data(), (int)w * 4)) {
+        if (!capture_png::write_rgba_png(path.c_str(), (int)w, (int)h, rgba.data())) {
             std::fprintf(stderr, "[x] failed to write %s\n", path.c_str());
             return false;
         }

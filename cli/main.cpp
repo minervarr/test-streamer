@@ -18,6 +18,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -31,7 +32,7 @@
 #include <windows.h>
 #endif
 
-#include <CLI/CLI.hpp>
+#include "cli.hpp"
 #include <api/service.hh>
 #include <core/models.hh>
 
@@ -184,7 +185,7 @@ static void for_each_service(
 
 // Library root for the `library` subcommands: --root wins, otherwise the
 // configured download directory. File scope, not a lambda inside the
-// subcommand block — CLI11 callbacks run after that block has exited.
+// subcommand block — callbacks run after that block has exited.
 static std::string library_root(const std::string &override_root) {
     if (!override_root.empty()) return override_root;
     std::string dir = config::load().settings.download_dir.u8string();
@@ -219,11 +220,11 @@ int main(int argc, char **argv) {
     config::Config cfg = config::load();
     i18n::init(cfg.settings.language);
 
-    CLI::App app{"streamer \xe2\x80\x94 Qobuz CLI downloader"};
+    minicli::App app{"streamer \xe2\x80\x94 Qobuz CLI downloader"};
     app.require_subcommand(1);
 
     // ── login ─────────────────────────────────────────────────────────────────
-    // Option variables must be declared at this scope to outlive CLI11_PARSE.
+    // Option variables must be declared at this scope to outlive app.run().
     std::string login_email, login_password, login_token, login_user_id, login_country;
     {
         auto *sub = app.add_subcommand("login", i18n::t("cmd_login"));
@@ -538,7 +539,7 @@ int main(int argc, char **argv) {
         });
 
         // `sub` by value — see the note on the backup subcommand: by the time
-        // CLI11 runs this, the block-local pointer variable is gone.
+        // the parser runs this, the block-local pointer variable is gone.
         sub->callback([&, sub]() {
             if (sub->got_subcommand("export") || sub->got_subcommand("import")
                     || sub->got_subcommand("clear")) return;
@@ -712,7 +713,7 @@ int main(int argc, char **argv) {
             }
         });
 
-        // `sub` by value: CLI11 runs this after the enclosing block has exited,
+        // `sub` by value: the parser runs this after the enclosing block has exited,
         // so capturing the block-local pointer by reference is a dangling read.
         sub->callback([&, sub]() {
             if (sub->got_subcommand("list")) return;
@@ -823,6 +824,5 @@ int main(int argc, char **argv) {
         });
     }
 
-    CLI11_PARSE(app, argc, argv);
-    return 0;
+    return app.run(argc, argv);
 }

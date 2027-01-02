@@ -10,8 +10,8 @@
 #
 # src_Streamer needs its submodules checked out (git submodule update --init --recursive; this includes
 # src_VulkanCanvas and src_VulkanFontEngine), and the sibling repos test_VulkanCanvas (Wayland glue) and test_VulkanFontEngine.
-# CMake downloads CLI11, tomlplusplus and the SQLite amalgamation at configure time (network). The Android
-# app is NOT built or tested from here.
+# CMake downloads the SQLite amalgamation at configure time (network); the config TOML reader and CLI argument parser
+# are in-tree. The Android app is NOT built or tested from here.
 cmake_minimum_required(VERSION 3.22)
 project(streamer_tests LANGUAGES C CXX)
 
@@ -41,7 +41,7 @@ enable_testing()
 
 # Linux Wayland window glue (not part of src_): the working copy kept in test_VulkanCanvas
 # (recipe: doc_VulkanCanvas/recipes/RECIPE_LINUX_WAYLAND.tex). Must be set before src_Streamer is added.
-# app_shell's min-text-size generator lives in test_VulkanFontEngine (needs its FreeType submodule).
+# app_shell's min-text-size generator lives in test_VulkanFontEngine (it uses the engine's own rasterizer).
 set(FONT_ENGINE_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../test_VulkanFontEngine" CACHE PATH
     "test_VulkanFontEngine checkout (tools/min_text_size)")
 
@@ -69,17 +69,12 @@ endif()
 # ── Developer CLI `streamer` (cli/main.cpp) ─────────────────────────────────
 # It used to be src/main.cpp. A command-line front end is a developer tool, so it lives here; the essential
 # repository only provides streamer_core (backend shared by the GUI and this CLI). Output: <build>/streamer, as before.
-include(FetchContent)
-FetchContent_Declare(CLI11
-    GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
-    GIT_TAG        v2.4.2
-)
-FetchContent_MakeAvailable(CLI11)
+# Argument parsing is the in-tree cli/cli.hpp (no configure-time FetchContent).
 add_executable(streamer cli/main.cpp)
 # Same standard as src_Streamer (its CMAKE_CXX_STANDARD is directory-scoped): the CLI uses std::filesystem::path::u8string()
 # as std::string, which only compiles as C++17.
 set_target_properties(streamer PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
-target_link_libraries(streamer PRIVATE streamer_core CLI11::CLI11)
+target_link_libraries(streamer PRIVATE streamer_core)
 if(MSVC)
     target_compile_options(streamer PRIVATE /MP /W3 /utf-8
         $<$<CONFIG:Release>:/O2> $<$<CONFIG:Release>:/Ob2>
