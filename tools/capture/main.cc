@@ -155,6 +155,8 @@ int main(int argc, char** argv) {
             opts.captureDemoRows = std::atoi(next("--demo-rows"));
         } else if (std::strcmp(argv[i], "--demo-running") == 0) {
             opts.captureDemoRunning = true;
+        } else if (std::strcmp(argv[i], "--quit-prompt") == 0) {
+            opts.captureQuitPrompt = true;
         } else if (std::strcmp(argv[i], "--select") == 0) {
             opts.captureSelect = std::atoi(next("--select"));
         } else if (std::strcmp(argv[i], "--filters") == 0) {
