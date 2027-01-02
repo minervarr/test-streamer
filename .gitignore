@@ -7,3 +7,6 @@ compile_commands.json
 # Python caches
 __pycache__/
 *.pyc
+
+# Build output (local developer builds)
+build/

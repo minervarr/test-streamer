@@ -218,7 +218,6 @@ int main(int argc, char **argv) {
 #endif
     config::Config cfg = config::load();
     i18n::init(cfg.settings.language);
-    kb::api::set_requests_per_minute(cfg.settings.requests_per_minute);
 
     CLI::App app{"streamer \xe2\x80\x94 Qobuz CLI downloader"};
     app.require_subcommand(1);
@@ -238,11 +237,6 @@ int main(int argc, char **argv) {
             config::Config cur = config::load();
             config::Account &acct = select_account(cur, login_country);
 
-            if (acct.app_id.empty()) {
-                std::fprintf(stderr, "%s\n", i18n::t("err_app_id_not_set"));
-                std::exit(1);
-            }
-
             auto svc = build_api(acct);
 
             if (!login_token.empty()) {
@@ -257,7 +251,11 @@ int main(int argc, char **argv) {
                 }
                 acct.user_id    = login_user_id;
                 acct.auth_token = login_token;
+                acct.refresh_token.clear();
+                acct.token_expires_at = 0;
                 acct.country    = res.value();
+                acct.app_id     = svc.app_id();
+                acct.app_secret = svc.app_secret();
             } else {
                 if (login_email.empty()) {
                     std::fprintf(stderr,
@@ -793,42 +791,23 @@ int main(int argc, char **argv) {
     }
 
     // ── refresh-credentials ───────────────────────────────────────────────────
-    // Manual escape hatch. Downloads already heal a rotated app_secret on
-    // their own (QobuzApiService::get_track_file_url), so this exists for
-    // forcing the issue or repairing a config out of band.
+    // Restores the official Qobuz Android 10.4.0.0 credentials inside the
+    // service and persists them to config.toml through the listener. The
+    // current library no longer scrapes the web player.
     std::string rc_country;
-    int rc_account = -1, rc_track = 0;
+    int rc_account = -1;
     {
         auto *sub = app.add_subcommand("refresh-credentials",
                                        i18n::t("cmd_refresh_credentials"));
         sub->add_option("--country", rc_country, "Account country code");
         sub->add_option("--account", rc_account, "Account index (GUI)");
-        sub->add_option("--track",   rc_track,
-            "Track ID to validate the new secret against (default: first search hit)");
 
         sub->callback([&]() {
             config::Config cur = config::load();
             config::Account acct;
             auto svc = acquire_service(cur, rc_country, rc_account, acct);
 
-            // The bundle carries one seed per timezone and only one of them
-            // signs correctly, so a candidate is only trustworthy once it has
-            // produced a working getFileUrl. Search is unsigned, so it still
-            // works while the stored secret is dead.
-            std::int64_t probe = rc_track;
-            if (probe <= 0) {
-                auto hits = svc.search_tracks("music", 1, std::nullopt);
-                if (hits.ok() && hits.value().items && !hits.value().items->empty()) {
-                    const auto &first = hits.value().items->front();
-                    if (first && first->id) probe = *first->id;
-                }
-            }
-            if (probe <= 0) {
-                std::fprintf(stderr, "%s\n", i18n::t("creds_no_probe_track"));
-                std::exit(1);
-            }
-
-            auto res = svc.refresh_app_credentials(probe, kb::quality::MP3_320);
+            auto res = svc.refresh_app_credentials();
             if (!res.ok()) {
                 std::fprintf(stderr, "%s %s\n", i18n::t("creds_refresh_failed"),
                              res.error().message.c_str());
