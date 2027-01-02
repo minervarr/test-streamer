@@ -223,6 +223,13 @@ int main() {
         cfg = config::load();
         CHECK(cfg.settings.download_dir == fake_home / "Music");
     }
+    // Android-style platform paths: shared home, config dir and library root.
+    config::set_platform_dirs("/storage/emulated/0/home/.config/streamer",
+                              "/storage/emulated/0/home/Music",
+                              "/storage/emulated/0/home");
+    CHECK(config::home_dir() == "/storage/emulated/0/home");
+    CHECK(config::config_path() == "/storage/emulated/0/home/.config/streamer/config.toml");
+    CHECK(config::load().settings.download_dir == "/storage/emulated/0/home/Music");
 #endif
 
     fs::remove_all(root);
