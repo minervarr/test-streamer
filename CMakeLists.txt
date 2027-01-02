@@ -110,6 +110,12 @@ add_executable(presenters_test tests/presenters_test.cc)
 target_link_libraries(presenters_test PRIVATE streamer_core)
 add_test(NAME presenters_test COMMAND presenters_test)
 
+# Library layout/manifests: versioned assets, sanitizing, new-layout scan/delete.
+add_executable(library_store_test tests/library_store_test.cc)
+set_target_properties(library_store_test PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_link_libraries(library_store_test PRIVATE streamer_core)
+add_test(NAME library_store_test COMMAND library_store_test)
+
 # The parity rule: both interfaces must use every presenter action (ui_actions.hh), or ESSENCE.tex declares why not.
 add_executable(parity_test tests/parity_test.cc)
 target_link_libraries(parity_test PRIVATE streamer_core)
