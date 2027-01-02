@@ -11,6 +11,7 @@
 #include <core/models.hh>
 #include <config.hh>
 #include <library.hh>
+#include <library_controller.hh>
 #include <library_store.hh>
 
 namespace fs = std::filesystem;
@@ -163,6 +164,17 @@ int main() {
     auto res = library::resolve(lib.u8string(), "101");
     CHECK(res && res->tracks.size() == 1 &&
           res->tracks[0].rel_path.find("track101.m4a") != std::string::npos);
+
+    // Losing the catalog (the .streamer folder) is recoverable: opening the
+    // library controller rebuilds it from the manifests automatically.
+    fs::remove_all(lib / ".streamer");
+    {
+        libmgr::LibraryController ctl(lib.u8string());
+        ctl.reload();
+        CHECK(ctl.albums().size() == 1 && !ctl.catalog_lost());
+        CHECK(ctl.albums().size() == 1 && ctl.albums()[0].dir_path == "GB/artist7/releaseALB1");
+    }
+    CHECK(fs::exists(lib / ".streamer" / "library.db"));
 
     auto del = library::delete_album(lib.u8string(), "ALB1");
     CHECK(del.rows_removed && del.failed.empty());
